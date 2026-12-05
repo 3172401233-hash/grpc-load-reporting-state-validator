@@ -1,0 +1,56 @@
+{
+  "name": "ORCA 重连旧 report 与新 backend 零负载误判场景",
+  "description": "离线验证输入：items 按到达顺序排列；report 含 backendId/version/epoch/generatedAt/receivedAt 与 qps/cpu/queue；event 含 connect/reconnect/disconnect/route 与连接状态。",
+  "now": 1733408412000,
+  "policy": {
+    "reportTtlMs": 5000,
+    "sensitivity": 2,
+    "naiveEpsilon": 0.05
+  },
+  "endpoints": [
+    { "backendId": "be-a", "baseWeight": 1, "qpsCapacity": 1000, "queueCapacity": 100 },
+    { "backendId": "be-b", "baseWeight": 1, "qpsCapacity": 1000, "queueCapacity": 100 },
+    { "backendId": "be-new", "baseWeight": 1, "qpsCapacity": 800, "queueCapacity": 100 },
+    { "backendId": "be-dead", "baseWeight": 1, "qpsCapacity": 1000, "queueCapacity": 100 },
+    { "backendId": "be-partial", "baseWeight": 1, "qpsCapacity": 1000, "queueCapacity": 100 }
+  ],
+  "items": [
+    { "kind": "event", "type": "connect", "backendId": "be-a", "at": 1733408400000, "epoch": 1 },
+    { "kind": "event", "type": "connect", "backendId": "be-b", "at": 1733408400000, "epoch": 1 },
+    { "kind": "event", "type": "connect", "backendId": "be-dead", "at": 1733408400000, "epoch": 1 },
+
+    { "kind": "report", "backendId": "be-a", "version": 1, "epoch": 1, "generatedAt": 1733408400500, "receivedAt": 1733408400600, "qps": 120, "cpu": 0.22, "queue": 4 },
+    { "kind": "report", "backendId": "be-dead", "version": 1, "epoch": 1, "generatedAt": 1733408401000, "receivedAt": 1733408401100, "qps": 420, "cpu": 0.52, "queue": 22 },
+    { "kind": "report", "backendId": "be-a", "version": 2, "epoch": 1, "generatedAt": 1733408401500, "receivedAt": 1733408401600, "qps": 260, "cpu": 0.40, "queue": 12 },
+    { "kind": "report", "backendId": "be-b", "version": 1, "epoch": 1, "generatedAt": 1733408402000, "receivedAt": 1733408402100, "qps": 300, "cpu": 0.35, "queue": 8 },
+    { "kind": "report", "backendId": "be-a", "version": 3, "epoch": 1, "generatedAt": 1733408402500, "receivedAt": 1733408402600, "qps": 480, "cpu": 0.55, "queue": 25 },
+    { "kind": "event", "type": "connect", "backendId": "be-partial", "at": 1733408403000, "epoch": 1 },
+    { "kind": "report", "backendId": "be-a", "version": 4, "epoch": 1, "generatedAt": 1733408403500, "receivedAt": 1733408403600, "qps": 760, "cpu": 0.78, "queue": 60 },
+    { "kind": "report", "backendId": "be-partial", "version": 1, "epoch": 1, "generatedAt": 1733408403800, "receivedAt": 1733408403900, "qps": 55, "cpu": 0.30, "queue": null },
+    { "kind": "report", "backendId": "be-a", "version": 5, "epoch": 1, "generatedAt": 1733408404500, "receivedAt": 1733408404600, "qps": 980, "cpu": 0.93, "queue": 95 },
+
+    { "kind": "event", "type": "route", "backendId": "be-a", "at": 1733408405000, "count": 120 },
+    { "kind": "event", "type": "route", "backendId": "be-b", "at": 1733408406000, "count": 60 },
+    { "kind": "report", "backendId": "be-b", "version": 2, "epoch": 1, "generatedAt": 1733408406000, "receivedAt": 1733408406100, "qps": 320, "cpu": 0.38, "queue": 10 },
+    { "kind": "event", "type": "route", "backendId": "be-partial", "at": 1733408408000, "count": 10 },
+
+    { "kind": "event", "type": "reconnect", "backendId": "be-a", "at": 1733408409000, "epoch": 2 },
+    { "kind": "event", "type": "route", "backendId": "be-a", "at": 1733408409200, "count": 40 },
+    { "kind": "report", "backendId": "be-a", "version": 5, "epoch": 1, "generatedAt": 1733408404500, "receivedAt": 1733408409600, "qps": 980, "cpu": 0.93, "queue": 95, "note": "重连后 backend 重放的旧世代 report" },
+    { "kind": "event", "type": "connect", "backendId": "be-a", "at": 1733408410000, "epoch": 2 },
+    { "kind": "report", "backendId": "be-a", "version": 4, "generatedAt": 1733408403500, "receivedAt": 1733408410050, "qps": 760, "cpu": 0.78, "queue": 60, "note": "无 epoch 标记的旧 report，在新世代到达但 generatedAt 已超 TTL" },
+
+    { "kind": "event", "type": "connect", "backendId": "be-new", "at": 1733408410500, "epoch": 1 },
+    { "kind": "event", "type": "route", "backendId": "be-dead", "at": 1733408410800, "count": 30 },
+    { "kind": "event", "type": "disconnect", "backendId": "be-dead", "at": 1733408411000 },
+    { "kind": "event", "type": "route", "backendId": "be-new", "at": 1733408411200, "count": 200, "note": "新 backend 尚无 report，朴素实现按零负载放大权重" },
+
+    { "kind": "report", "backendId": "be-a", "version": 1, "epoch": 2, "generatedAt": 1733408411400, "receivedAt": 1733408411450, "qps": 210, "cpu": 0.31, "queue": 6 },
+    { "kind": "report", "backendId": "be-b", "version": 3, "epoch": 1, "generatedAt": 1733408411400, "receivedAt": 1733408411450, "qps": 340, "cpu": 0.40, "queue": 12 },
+    { "kind": "event", "type": "route", "backendId": "be-dead", "at": 1733408411500, "count": 15 },
+    { "kind": "report", "backendId": "be-partial", "version": 2, "epoch": 1, "generatedAt": 1733408411600, "receivedAt": 1733408411650, "qps": 120, "cpu": 0.86, "queue": null },
+    { "kind": "event", "type": "route", "backendId": "be-b", "at": 1733408411800, "count": 40 },
+    { "kind": "event", "type": "route", "backendId": "be-partial", "at": 1733408411850, "count": 20 },
+    { "kind": "event", "type": "route", "backendId": "be-a", "at": 1733408411900, "count": 80 }
+  ]
+}

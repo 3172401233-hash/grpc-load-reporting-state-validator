@@ -1,0 +1,16 @@
+{
+  "name": "grpc-load-reporting-state-validator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Validate ORCA-style gRPC load reports: stale reports, out-of-order versions, backend restart/reconnect, missing metrics and weight fallback. No real gRPC connection.",
+  "type": "module",
+  "engines": {
+    "node": ">=24.16.0"
+  },
+  "scripts": {
+    "test": "node --test",
+    "analyze": "node src/cli.js examples/scenario.json",
+    "analyze:json": "node src/cli.js examples/scenario.json --json"
+  },
+  "license": "MIT"
+}
